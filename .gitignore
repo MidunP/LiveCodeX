@@ -13,6 +13,9 @@ node_modules/
 # Build output
 dist/
 build/
+coverage/
+playwright-report/
+test-results/
 
 # OS files
 .DS_Store

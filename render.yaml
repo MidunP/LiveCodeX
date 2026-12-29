@@ -1,13 +1,44 @@
 services:
   - type: web
     name: livecodex-backend
-    env: node
+    runtime: node
     plan: free
     rootDir: backend
-    buildCommand: npm install
+    buildCommand: npm ci
     startCommand: npm run start
+    healthCheckPath: /health
     envVars:
       - key: NODE_ENV
         value: production
       - key: PORT
-        value: 10000
+        value: "10000"
+      - key: LOG_LEVEL
+        value: info
+      - key: CLIENT_URL
+        sync: false
+      - key: DB_URL
+        sync: false
+      - key: CLERK_PUBLISHABLE_KEY
+        sync: false
+      - key: CLERK_SECRET_KEY
+        sync: false
+      - key: STREAM_API_KEY
+        sync: false
+      - key: STREAM_API_SECRET
+        sync: false
+      - key: INNGEST_EVENT_KEY
+        sync: false
+      - key: INNGEST_SIGNING_KEY
+        sync: false
+      - key: EXECUTION_PROVIDER
+        value: judge0
+      - key: EXECUTION_PISTON_URL
+        sync: false
+      - key: EXECUTION_PISTON_API_KEY
+        sync: false
+      - key: EXECUTION_JUDGE0_URL
+        sync: false
+      - key: EXECUTION_JUDGE0_API_KEY
+        sync: false
+      - key: EXECUTION_JUDGE0_API_HOST
+        sync: false

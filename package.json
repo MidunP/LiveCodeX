@@ -1,13 +1,45 @@
 {
   "name": "live-code-x",
-  "version": "1.0.0",
-  "main": "index.js",
-  "scripts": {
-    "build": "npm install --prefix backend && npm install --prefix frontend && npm run build --prefix frontend",
-    "start": "npm run start --prefix backend"
+  "version": "2.0.0",
+  "description": "LiveCodeX — Real-time collaborative coding interview platform",
+  "private": true,
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
   },
-  "keywords": [],
-  "author": "",
+  "scripts": {
+    "setup": "node scripts/setup.mjs",
+    "dev": "concurrently --kill-others-on-fail --handle-input --names \"BACKEND,FRONTEND\" --prefix-colors \"cyan,magenta\" \"npm run dev:backend\" \"npm run dev:frontend\"",
+    "dev:frontend": "npm --prefix frontend run dev",
+    "dev:backend": "npm --prefix backend run dev",
+    "build": "npm --prefix frontend run build",
+    "start": "npm --prefix backend run start",
+    "lint": "npm --prefix backend run lint && npm --prefix frontend run lint",
+    "lint:fix": "npm --prefix backend run lint:fix && npm --prefix frontend run lint:fix",
+    "test": "npm run test:backend && npm run test:frontend",
+    "test:backend": "npm --prefix backend run test",
+    "test:frontend": "npm --prefix frontend run test",
+    "test:e2e": "playwright test",
+    "typecheck": "tsc -p backend/jsconfig.json --noEmit && tsc -p frontend/jsconfig.json --noEmit",
+    "format": "prettier --write \"backend/src/**/*.js\" \"frontend/src/**/*.{js,jsx,css}\" \"e2e/**/*.js\" \"scripts/**/*.mjs\"",
+    "format:check": "prettier --check \"backend/src/**/*.js\" \"frontend/src/**/*.{js,jsx,css}\" \"e2e/**/*.js\" \"scripts/**/*.mjs\"",
+    "verify": "npm run lint && npm run typecheck && npm test && npm run build"
+  },
+  "keywords": [
+    "coding-interview",
+    "collaborative-editor",
+    "yjs",
+    "monaco",
+    "webrtc",
+    "react",
+    "express"
+  ],
+  "author": "MidunP",
   "license": "ISC",
-  "description": ""
+  "devDependencies": {
+    "@playwright/test": "^1.66.0",
+    "concurrently": "^10.1.0",
+    "prettier": "^3.10.3",
+    "typescript": "^7.0.2"
+  }
 }

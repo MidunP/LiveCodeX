@@ -1,39 +1,69 @@
-﻿import express from "express";
-import cors from "cors";
-import { serve } from "inngest/express";
-import { clerkMiddleware } from "@clerk/express";
-
-import { ENV } from "./lib/env.js";
-import { connectDB } from "./lib/db.js";
-import { inngest, functions } from "./lib/inngest.js";
-
-import chatRoutes from "./routes/chatRoutes.js";
-import sessionRoutes from "./routes/sessionRoute.js";
-
-const app = express();
-
-// middleware
-app.use(express.json());
-app.use(cors({
-  origin: [ENV.CLIENT_URL, "http://localhost:5173"],
-  credentials: true,
-}));
-app.use(clerkMiddleware());
-
-app.use("/api/inngest", serve({ client: inngest, functions }));
-app.use("/api/chat", chatRoutes);
-app.use("/api/sessions", sessionRoutes);
-
-app.get("/health", (req, res) => {
-  res.status(200).json({ msg: "api is up and running" });
-});
+import http from "node:http";
+import { ENV, validateEnv } from "./config/env.js";
+import { connectDB, disconnectDB } from "./lib/db.js";
+import { createApp } from "./app.js";
+import { attachCollaborationServer } from "./collaboration/collaborationServer.js";
+import { expireAbandonedSessions } from "./services/sessionService.js";
+import { logger } from "./utils/logger.js";
 
 const startServer = async () => {
   try {
+    const envCheck = validateEnv({ strict: ENV.NODE_ENV !== "test" });
+    for (const warning of envCheck.warnings) {
+      logger.warn("env_warning", { detail: warning });
+    }
+
     await connectDB();
-    app.listen(ENV.PORT, () => console.log("Server is running on port:", ENV.PORT));
+
+    const app = createApp();
+    const server = http.createServer(app);
+    const collab = attachCollaborationServer(server);
+
+    // Periodic background expiration check every 10 minutes
+    const expiryInterval = setInterval(
+      () => {
+        expireAbandonedSessions().catch((err) => {
+          logger.error("scheduled_session_expiry_failed", { err });
+        });
+      },
+      10 * 60 * 1000
+    );
+    expiryInterval.unref?.();
+
+    server.listen(ENV.PORT, () => {
+      logger.info("server_started", {
+        port: ENV.PORT,
+        env: ENV.NODE_ENV,
+        executionProvider: ENV.EXECUTION_PROVIDER,
+      });
+    });
+
+    let shuttingDown = false;
+    const shutdown = async (signal) => {
+      if (shuttingDown) return;
+      shuttingDown = true;
+      logger.info("server_shutdown_initiated", { signal });
+      clearInterval(expiryInterval);
+
+      try {
+        await collab.shutdown();
+        await /** @type {Promise<void>} */ (
+          new Promise((resolve) => server.close(() => resolve()))
+        );
+        await disconnectDB();
+        logger.info("server_shutdown_complete");
+        process.exit(0);
+      } catch (err) {
+        logger.error("server_shutdown_error", { err });
+        process.exit(1);
+      }
+    };
+
+    process.on("SIGTERM", () => shutdown("SIGTERM"));
+    process.on("SIGINT", () => shutdown("SIGINT"));
   } catch (error) {
-    console.error("Error starting the server", error);
+    logger.error("server_start_failed", { err: error });
+    process.exit(1);
   }
 };
 
